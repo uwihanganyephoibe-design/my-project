@@ -1,0 +1,14 @@
+langchain
+langchain-community
+langchain-ollama
+chromadb
+pypdf
+tiktoken
+faiss-cpu
+sentence-transformers
+python-dotenv
+requests
+beautifulsoup4
+duckduckgo-search
+fastapi
+uvicorn

@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI ChatBot - Browser API</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 900px;
+            height: 80vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+
+        .model-info {
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .chat-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 70%;
+            padding: 15px;
+            border-radius: 18px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: #f8f9fa;
+            border: 1px solid #e1e5e9;
+            color: #333;
+        }
+
+        .message-header {
+            font-size: 0.8rem;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+
+        .message-content {
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        .model-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            color: white;
+            margin-top: 8px;
+        }
+
+        .model-badge.mistral { background: #667eea; }
+        .model-badge.deepseek { background: #f59e0b; }
+        .model-badge.gemma { background: #10b981; }
+        .model-badge.llama { background: #ef4444; }
+
+        .tools-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            background: rgba(102, 126, 234, 0.1);
+            color: #667eea;
+            border: 1px solid rgba(102, 126, 234, 0.2);
+            margin-top: 5px;
+            margin-left: 5px;
+        }
+
+        .input-container {
+            padding: 20px;
+            border-top: 1px solid #e1e5e9;
+            display: flex;
+            gap: 10px;
+        }
+
+        .input-container input {
+            flex: 1;
+            padding: 15px;
+            border: 2px solid #e1e5e9;
+            border-radius: 12px;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.3s ease;
+        }
+
+        .input-container input:focus {
+            border-color: #667eea;
+        }
+
+        .input-container button {
+            padding: 15px 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: transform 0.2s ease;
+        }
+
+        .input-container button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        .input-container button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .welcome {
+            text-align: center;
+            color: #666;
+            padding: 40px;
+            font-style: italic;
+        }
+
+        .api-status {
+            padding: 10px;
+            text-align: center;
+            font-size: 0.9rem;
+            border-bottom: 1px solid #e1e5e9;
+        }
+
+        .api-status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .api-status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                height: 100vh;
+                border-radius: 0;
+            }
+            
+            .message {
+                max-width: 85%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 AI ChatBot with Intelligent Model Selection</h1>
+            <div class="model-info">Current Model: <span id="currentModel">mistral:latest</span> | Auto-Select: ✅ Enabled</div>
+        </div>
+
+        <div class="api-status" id="apiStatus">
+            🔍 Checking API connection...
+        </div>
+
+        <div class="chat-container">
+            <div class="messages" id="messages">
+                <div class="welcome">
+                    👋 Welcome! I'll automatically select the best AI model for your questions.
+                    <br><br>
+                    Try asking:
+                    <br>• Math: "What is 15% of 250?"
+                    <br>• Coding: "Write a Python function"
+                    <br>• Creative: "Write a short story"
+                    <br>• Research: "Explain climate change"
+                    <br>• Conversation: "Hello! How are you?"
+                </div>
+            </div>
+            
+            <div class="loading" id="loading">
+                🤔 AI is thinking...
+            </div>
+        </div>
+
+        <div class="input-container">
+            <input type="text" id="messageInput" placeholder="Ask me anything... I'll choose the best AI model for your question!" />
+            <button onclick="sendMessage()" id="sendButton">Send</button>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_BASE = 'http://localhost:3000';
+        let conversationHistory = [];
+
+        // DOM elements
+        const messagesContainer = document.getElementById('messages');
+        const messageInput = document.getElementById('messageInput');
+        const sendButton = document.getElementById('sendButton');
+        const loading = document.getElementById('loading');
+        const currentModelSpan = document.getElementById('currentModel');
+        const apiStatus = document.getElementById('apiStatus');
+
+        // Check API connection
+        async function checkAPIConnection() {
+            try {
+                const response = await fetch(`${API_BASE}/health`);
+                if (response.ok) {
+                    const data = await response.json();
+                    apiStatus.className = 'api-status connected';
+                    apiStatus.innerHTML = `✅ Connected to API | Messages: ${data.messageCount}`;
+                } else {
+                    throw new Error('API not responding');
+                }
+            } catch (error) {
+                apiStatus.className = 'api-status disconnected';
+                apiStatus.innerHTML = `❌ Cannot connect to API at ${API_BASE} - Make sure the server is running`;
+            }
+        }
+
+        // Send message to API
+        async function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+
+            // Add user message to UI
+            addMessage('user', message);
+            messageInput.value = '';
+            
+            // Show loading
+            loading.classList.add('show');
+            sendButton.disabled = true;
+
+            try {
+                const response = await fetch(`${API_BASE}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        autoSelectModel: true
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                
+                // Add AI response to UI
+                addMessage('ai', data.response, data.modelUsed, data.usedTools);
+                
+                // Update current model display
+                if (data.modelUsed) {
+                    currentModelSpan.textContent = data.modelUsed;
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                addMessage('ai', `❌ Error: ${error.message}\n\nMake sure the backend server is running on ${API_BASE}\n\nTo start the server:\n1. cd chatBot\n2. npm install\n3. npm start`, null, []);
+            } finally {
+                loading.classList.remove('show');
+                sendButton.disabled = false;
+            }
+        }
+
+        // Add message to UI
+        function addMessage(role, content, modelUsed = null, toolsUsed = []) {
+            // Remove welcome message on first message
+            const welcome = messagesContainer.querySelector('.welcome');
+            if (welcome) {
+                welcome.remove();
+            }
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            
+            const headerDiv = document.createElement('div');
+            headerDiv.className = 'message-header';
+            headerDiv.textContent = role === 'user' ? '👤 You' : '🤖 AI Assistant';
+            
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.textContent = content;
+            
+            messageDiv.appendChild(headerDiv);
+            messageDiv.appendChild(contentDiv);
+
+            // Add model badge for AI messages
+            if (role === 'ai' && modelUsed) {
+                const modelBadge = document.createElement('div');
+                modelBadge.className = `model-badge ${getModelClass(modelUsed)}`;
+                modelBadge.textContent = `🧠 ${modelUsed}`;
+                messageDiv.appendChild(modelBadge);
+            }
+
+            // Add tools badges
+            if (toolsUsed && toolsUsed.length > 0) {
+                toolsUsed.forEach(tool => {
+                    const toolBadge = document.createElement('div');
+                    toolBadge.className = 'tools-badge';
+                    toolBadge.textContent = `🛠️ ${tool}`;
+                    messageDiv.appendChild(toolBadge);
+                });
+            }
+            
+            messagesContainer.appendChild(messageDiv);
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        // Get model class for styling
+        function getModelClass(model) {
+            if (model.includes('mistral')) return 'mistral';
+            if (model.includes('deepseek')) return 'deepseek';
+            if (model.includes('gemma')) return 'gemma';
+            if (model.includes('llama')) return 'llama';
+            return 'mistral';
+        }
+
+        // Handle Enter key
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        // Initialize
+        checkAPIConnection();
+        setInterval(checkAPIConnection, 30000); // Check every 30 seconds
+    </script>
+</body>
+</html>
